@@ -703,6 +703,20 @@ func (p *Parser) AllQuestions() ([]Question, error) {
 	}
 }
 
+func (p *Parser) Questions(m *Message) error {
+	m.Questions = m.Questions[:0]
+	for {
+		a, err := p.Question()
+		if err == ErrSectionDone {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		m.Questions = append(m.Questions, a)
+	}
+}
+
 // SkipQuestion skips a single Question.
 func (p *Parser) SkipQuestion() error {
 	if err := p.checkAdvance(sectionQuestions); err != nil {
@@ -768,6 +782,24 @@ func (p *Parser) AllAnswers() ([]Resource, error) {
 	}
 }
 
+func (p *Parser) Answers(m *Message) error {
+	if int(p.header.answers) > cap(m.Answers) {
+		m.Answers = make([]Resource, int(p.header.answers))
+	} else {
+		m.Answers = m.Answers[:0]
+	}
+	for {
+		a, err := p.Answer()
+		if err == ErrSectionDone {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		m.Answers = append(m.Answers, a)
+	}
+}
+
 // SkipAnswer skips a single Answer Resource.
 //
 // It does not perform a complete validation of the resource header, which means
@@ -821,6 +853,24 @@ func (p *Parser) AllAuthorities() ([]Resource, error) {
 	}
 }
 
+func (p *Parser) Authorities(m *Message) error {
+	if int(p.header.authorities) > cap(m.Authorities) {
+		m.Authorities = make([]Resource, int(p.header.authorities))
+	} else {
+		m.Authorities = m.Authorities[:0]
+	}
+	for {
+		a, err := p.Authority()
+		if err == ErrSectionDone {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		m.Authorities = append(m.Authorities, a)
+	}
+}
+
 // SkipAuthority skips a single Authority Resource.
 //
 // It does not perform a complete validation of the resource header, which means
@@ -871,6 +921,24 @@ func (p *Parser) AllAdditionals() ([]Resource, error) {
 			return nil, err
 		}
 		as = append(as, a)
+	}
+}
+
+func (p *Parser) Additionals(m *Message) error {
+	if int(p.header.additionals) > cap(m.Additionals) {
+		m.Additionals = make([]Resource, int(p.header.additionals))
+	} else {
+		m.Additionals = m.Additionals[:0]
+	}
+	for {
+		a, err := p.Additional()
+		if err == ErrSectionDone {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		m.Additionals = append(m.Additionals, a)
 	}
 }
 
@@ -1098,16 +1166,16 @@ func (m *Message) Unpack(msg []byte) error {
 	if m.Header, err = p.Start(msg); err != nil {
 		return err
 	}
-	if m.Questions, err = p.AllQuestions(); err != nil {
+	if err = p.Questions(m); err != nil {
 		return err
 	}
-	if m.Answers, err = p.AllAnswers(); err != nil {
+	if err = p.Answers(m); err != nil {
 		return err
 	}
-	if m.Authorities, err = p.AllAuthorities(); err != nil {
+	if err = p.Authorities(m); err != nil {
 		return err
 	}
-	if m.Additionals, err = p.AllAdditionals(); err != nil {
+	if err = p.Additionals(m); err != nil {
 		return err
 	}
 	return nil
@@ -1115,12 +1183,12 @@ func (m *Message) Unpack(msg []byte) error {
 
 // Pack packs a full Message.
 func (m *Message) Pack() ([]byte, error) {
-	return m.AppendPack(make([]byte, 0, packStartingCap))
+	return m.AppendPack(make([]byte, 0, packStartingCap), map[string]uint16{})
 }
 
 // AppendPack is like Pack but appends the full Message to b and returns the
 // extended buffer.
-func (m *Message) AppendPack(b []byte) ([]byte, error) {
+func (m *Message) AppendPack(b []byte, compression map[string]uint16) ([]byte, error) {
 	// Validate the lengths. It is very unlikely that anyone will try to
 	// pack more than 65535 of any particular type, but it is possible and
 	// we should fail gracefully.
@@ -1156,7 +1224,7 @@ func (m *Message) AppendPack(b []byte) ([]byte, error) {
 	// DNS messages can be a maximum of 512 bytes long. Without compression,
 	// many DNS response messages are over this limit, so enabling
 	// compression will help ensure compliance.
-	compression := map[string]uint16{}
+	clear(compression)
 
 	for i := range m.Questions {
 		var err error

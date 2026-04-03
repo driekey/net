@@ -466,7 +466,7 @@ func TestDNSAppendPackUnpack(t *testing.T) {
 	}
 	for i, want := range wants {
 		b := make([]byte, 2, 514)
-		b, err := want.AppendPack(b)
+		b, err := want.AppendPack(b, map[string]uint16{})
 		if err != nil {
 			t.Fatalf("%d: Message.AppendPack() = %v", i, err)
 		}
@@ -1506,12 +1506,22 @@ func BenchmarkAppendPack(b *testing.B) {
 	buf := make([]byte, 0, packStartingCap)
 
 	b.ReportAllocs()
-
-	for i := 0; i < b.N; i++ {
-		if _, err := msg.AppendPack(buf[:0]); err != nil {
-			b.Fatal("Message.AppendPack() = ", err)
+	b.Run("normal", func(b *testing.B) {
+		for i := 0; i < b.N; i++ {
+			if _, err := msg.AppendPack(buf[:0], map[string]uint16{}); err != nil {
+				b.Fatal("Message.AppendPack() = ", err)
+			}
 		}
-	}
+	})
+	b.Run("with cache", func(b *testing.B) {
+		mps := make(map[string]uint16, 32)
+		for i := 0; i < b.N; i++ {
+			if _, err := msg.AppendPack(buf[:0], mps); err != nil {
+				b.Fatal("Message.AppendPack() = ", err)
+			}
+		}
+	})
+
 }
 
 func largeTestMsg() Message {
