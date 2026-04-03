@@ -783,11 +783,7 @@ func (p *Parser) AllAnswers() ([]Resource, error) {
 }
 
 func (p *Parser) Answers(m *Message) error {
-	if int(p.header.answers) > cap(m.Answers) {
-		m.Answers = make([]Resource, int(p.header.answers))
-	} else {
-		m.Answers = m.Answers[:0]
-	}
+	m.Answers = m.Answers[:0]
 	for {
 		a, err := p.Answer()
 		if err == ErrSectionDone {
@@ -854,11 +850,7 @@ func (p *Parser) AllAuthorities() ([]Resource, error) {
 }
 
 func (p *Parser) Authorities(m *Message) error {
-	if int(p.header.authorities) > cap(m.Authorities) {
-		m.Authorities = make([]Resource, int(p.header.authorities))
-	} else {
-		m.Authorities = m.Authorities[:0]
-	}
+	m.Authorities = m.Authorities[:0]
 	for {
 		a, err := p.Authority()
 		if err == ErrSectionDone {
@@ -925,11 +917,7 @@ func (p *Parser) AllAdditionals() ([]Resource, error) {
 }
 
 func (p *Parser) Additionals(m *Message) error {
-	if int(p.header.additionals) > cap(m.Additionals) {
-		m.Additionals = make([]Resource, int(p.header.additionals))
-	} else {
-		m.Additionals = m.Additionals[:0]
-	}
+	m.Additionals = m.Additionals[:0]
 	for {
 		a, err := p.Additional()
 		if err == ErrSectionDone {
